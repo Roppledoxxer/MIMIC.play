@@ -1,0 +1,5 @@
+node_modules/
+js/game.bundle.js.map
+.DS_Store
+Thumbs.db
+*.log
