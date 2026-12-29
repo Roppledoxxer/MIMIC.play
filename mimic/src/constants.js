@@ -54,6 +54,8 @@ export const ACTION_TYPES = {
   DEFEND_THREAT: 'defend_threat',
   SCAN_OBJECT: 'scan_object',
   POWER_RELAY: 'power_relay',
+  MAINTAIN_FACILITY: 'maintain_facility',
+  FOLLOW_OPERATOR: 'follow_operator',
 };
 
 export const ACTION_LABELS = {
@@ -69,7 +71,17 @@ export const ACTION_LABELS = {
   [ACTION_TYPES.DEFEND_THREAT]: 'Neutralize Threat',
   [ACTION_TYPES.SCAN_OBJECT]: 'Scan Environment',
   [ACTION_TYPES.POWER_RELAY]: 'Energize Relay',
+  [ACTION_TYPES.MAINTAIN_FACILITY]: 'Maintain Facility',
+  [ACTION_TYPES.FOLLOW_OPERATOR]: 'Escort Operator',
 };
+
+export const JUNCTION_DEFS = [
+  { id: 'RELAY_REPAIR', label: 'Auxiliary Relay Junction', room: 'Auxiliary Relay Room', x: 25.2, z: 6.2, rotY: -Math.PI * 0.5, standX: 23.2, standZ: 6.2, startsDamaged: true, wallMounted: false },
+  { id: 'ATRIUM_JUNC', label: 'Atrium Conduit Junction', room: 'Central Atrium', x: -9.35, z: 7.5, rotY: Math.PI * 0.5, standX: -7.7, standZ: 7.5, startsDamaged: false, wallMounted: true },
+  { id: 'CORR_JUNC', label: 'Spine Power Junction', room: 'Main Spine Corridor', x: -12.6, z: -9.35, rotY: 0, standX: -12.6, standZ: -7.6, startsDamaged: false, wallMounted: true },
+  { id: 'STG_JUNC', label: 'Storage Lift Junction', room: 'Storage & Salvage Bay', x: -16.8, z: -3.35, rotY: 0, standX: -16.8, standZ: -1.6, startsDamaged: false, wallMounted: true },
+  { id: 'PWR_JUNC', label: 'Coolant Valve Panel', room: 'Reactor Power Hall', x: -11.35, z: -19.2, rotY: Math.PI * 0.5, standX: -9.6, standZ: -19.2, startsDamaged: false, wallMounted: true },
+];
 
 // Shared room definitions driving geometry, collision, lighting zones, and robot spatial memory
 export const ROOMS = [
@@ -352,10 +364,11 @@ export const STORY_LOGS = {
     timestamp: 'AUTO-GENERATED DIAGNOSTIC',
     body: [
       'POWER GRID: CRITICAL (12% reserve — Cryo & Emergency Beacons only).',
-      '• Reactor Hall (North): 3 core sockets offline. Inserting 1 cell restores main lighting & unlocks the Research Lab & Freight Lift. 3 cells achieve full resonance.',
+      '• Reactor Hall (North): 3 core sockets offline. Inserting 1 cell restores main lighting & unlocks the Freight Lift. 3 cells achieve full resonance.',
+      '• Research Lab (Northwest): STRICTLY SEALED — requires the Level-3 Keycard located in Storage Bay B.',
       '• Auxiliary Relay (East): Damaged transformer requires wrench repair + 1 charged battery.',
       '• Security Bay (Northeast): Arc Pylon #4 discharging unshielded EMP bursts. Recommend heavy kinetic suppression or console override.',
-      'NOTE: Observed robot behavior propagates socially. Teach one chassis; others watching it will inherit the sequence.',
+      'NOTE: Press [C] for quick Field Commands or [F] to inspect and directly command any robot unit.',
     ],
   },
   storage_pad: {
@@ -423,5 +436,5 @@ export const OBJECTIVES_DEF = [
   { id: 'teach_robot', title: 'Teach a Robot a Behavior', detail: 'Demonstrate an action within line of sight of any robot until it learns.' },
   { id: 'robot_assist', title: 'Witness Autonomous Help', detail: 'Have a learned robot independently perform a useful action.' },
   { id: 'restore_full', title: 'Achieve Full Power (3/3 + Relay)', detail: 'Power all 3 reactor sockets and repair + energize the East Relay.' },
-  { id: 'discover_truth', title: 'Uncover What Happened', detail: 'Enter the Research Lab (west corridor) and read the final log.' },
+  { id: 'discover_truth', title: 'Uncover What Happened', detail: 'Find the Level-3 Keycard in Storage Bay B, unlock the Research Lab, and read the final log.' },
 ];

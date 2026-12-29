@@ -33,7 +33,8 @@
           <span><kbd>E</kbd> Interact</span>
           <span><kbd>LMB</kbd> Use / Throw</span>
           <span><kbd>RMB</kbd> Grab / Drop</span>
-          <span><kbd>F</kbd> Inspect Robot</span>
+          <span><kbd>F</kbd> Inspect / Command</span>
+          <span><kbd>C</kbd> Quick Order</span>
           <span><kbd>ESC</kbd> Pause</span>
         </div>
       </div>
@@ -56,10 +57,32 @@
         </div>
       </div>
 
+      <!-- CRITICAL SYSTEM FAILURE 30s COUNTDOWN BANNER -->
+      <div id="failure-banner" class="hidden">
+        <div class="fail-top">
+          <span class="fail-badge">CRITICAL SYSTEM FAILURE</span>
+          <span id="fail-timer" class="fail-timer">30.0s</span>
+        </div>
+        <div id="fail-location" class="fail-loc">REACTOR CORE THERMAL RUNAWAY</div>
+        <div class="fail-bars">
+          <div class="bar-track fail-track"><div id="fail-time-bar" class="bar-fill fail-fill" style="width:100%"></div></div>
+          <div class="bar-track stab-track"><div id="fail-stab-bar" class="bar-fill cyan" style="width:0%"></div></div>
+        </div>
+        <div class="fail-meta">
+          <span id="fail-bots">0 / 6 BOTS STABILIZING</span>
+          <span id="fail-stab-pct">0% STABILIZED</span>
+          <span>PRESS [E] AT FAILURE SITE</span>
+        </div>
+      </div>
+
       <div class="hud-top-right">
         <div class="obj-panel">
           <div class="panel-header">OBJECTIVES</div>
           <div id="objective-list"></div>
+        </div>
+        <div class="obj-panel task-panel">
+          <div class="panel-header"><span>WORK ORDERS</span><span id="tasks-score" class="mono">0 DONE</span></div>
+          <div id="task-list"><div class="empty-note" style="padding:2px 0;">Facility nominal — awaiting work orders...</div></div>
         </div>
       </div>
 
@@ -80,12 +103,43 @@
         <div class="inv-slot"><span class="slot-lbl">HELD</span><span id="inv-held" class="slot-val">EMPTY</span></div>
         <div class="inv-slot"><span class="slot-lbl">ACCESS</span><span id="inv-key" class="slot-val">—</span></div>
         <div class="inv-slot"><span class="slot-lbl">TOOL</span><span id="inv-wrench" class="slot-val">—</span></div>
+        <div class="inv-slot active"><span class="slot-lbl">REPAIR KIT</span><span id="inv-kits" class="slot-val">2</span></div>
+        <div class="inv-slot gold"><span class="slot-lbl">CREDITS</span><span id="inv-credits" class="slot-val">$120</span></div>
         <div class="inv-slot"><span class="slot-lbl">LOGS</span><span id="inv-logs" class="slot-val">0/7</span></div>
       </div>
 
       <div class="hud-bottom-left-hint">
-        <span><kbd>F</kbd> Inspect Neural Log</span>
+        <span><kbd>C</kbd> Quick Command</span>
+        <span><kbd>F</kbd> Inspect &amp; Orders</span>
         <span><kbd>ESC</kbd> Menu</span>
+      </div>
+    </div>
+
+    <!-- QUICK FIELD COMMAND BAR (C) -->
+    <div id="command-bar" class="screen-overlay dim-bg-soft hidden">
+      <div class="cmd-card">
+        <div class="cmd-head">
+          <div>
+            <div class="eyebrow">DIRECT FIELD COMMAND</div>
+            <strong id="cmd-target-label">TARGET: ECHO</strong>
+          </div>
+          <div class="cmd-target-btns">
+            <button id="cmd-scope-unit" class="btn btn-sm btn-primary">UNIT</button>
+            <button id="cmd-scope-all" class="btn btn-sm">ALL UNITS</button>
+            <button id="cmd-close" class="btn btn-sm">ESC</button>
+          </div>
+        </div>
+        <div class="cmd-grid">
+          <button class="cmd-btn" data-cmd="insert_battery"><kbd>1</kbd> Install Battery → Socket</button>
+          <button class="cmd-btn" data-cmd="store_crate"><kbd>2</kbd> Haul Crate → Salvage Pad</button>
+          <button class="cmd-btn" data-cmd="repair_junction"><kbd>3</kbd> Repair Damaged Junction</button>
+          <button class="cmd-btn cmd-accent" data-cmd="maintain"><kbd>4</kbd> Maintain Facility (Auto)</button>
+          <button class="cmd-btn" data-cmd="follow"><kbd>5</kbd> Follow &amp; Observe Me</button>
+          <button class="cmd-btn" data-cmd="defend_threat"><kbd>6</kbd> Neutralize Arc Pylon</button>
+          <button class="cmd-btn" data-cmd="scout"><kbd>7</kbd> Scout &amp; Map Rooms</button>
+          <button class="cmd-btn" data-cmd="open_doors"><kbd>8</kbd> Open Nearby Bulkhead</button>
+          <button class="cmd-btn cmd-warn" data-cmd="stop"><kbd>9</kbd> Hold Position / Stop</button>
+        </div>
       </div>
     </div>
 
@@ -99,6 +153,8 @@
           <button id="btn-save" class="btn">SAVE PROGRESS</button>
           <button id="btn-load" class="btn">LOAD SAVE</button>
           <button id="btn-pause-settings" class="btn">SETTINGS</button>
+          <button id="btn-sim-failure" class="btn btn-warn">SIMULATE FAILURE (30S)</button>
+          <button id="btn-sim-breakdown" class="btn btn-warn">DAMAGE NEAREST BOT</button>
           <button id="btn-restart" class="btn btn-warn">RESTART FACILITY</button>
           <button id="btn-to-main" class="btn">MAIN MENU</button>
         </div>
@@ -179,7 +235,56 @@
               <div class="status-row"><span class="label">LEARNING PROGRESS</span><span id="insp-prog-val" class="mono">0%</span></div>
               <div class="bar-track"><div id="insp-prog-bar" class="bar-fill cyan" style="width:0%"></div></div>
             </div>
-            <div class="section-hdr">SPATIAL OBJECT MEMORY</div>
+            <div class="section-hdr">UPGRADES &amp; REPAIR <span id="insp-wallet" class="mono gold-txt">$120 · 2 KITS</span></div>
+            <div class="upgrade-deck">
+              <button id="btn-upg-speed" class="upg-btn">
+                <div class="upg-top"><strong>SPEED <span id="upg-speed-lv">Lv 1/5</span></strong><span id="upg-speed-cost">$50</span></div>
+                <div class="upg-sub" id="upg-speed-stat">+0% move &amp; response speed</div>
+              </button>
+              <button id="btn-upg-eff" class="upg-btn">
+                <div class="upg-top"><strong>EFFICIENCY <span id="upg-eff-lv">Lv 1/5</span></strong><span id="upg-eff-cost">$60</span></div>
+                <div class="upg-sub" id="upg-eff-stat">1.0× work · 1.0× $ earned</div>
+              </button>
+              <div class="upg-actions-row">
+                <button id="btn-buy-kit" class="btn btn-sm">BUY REPAIR KIT ($35)</button>
+                <button id="btn-repair-unit" class="btn btn-sm btn-warn hidden">REPAIR UNIT (1 KIT)</button>
+              </div>
+            </div>
+            <div class="section-hdr" style="margin-top:12px;">DIRECT COMMANDS</div>
+            <div class="insp-cmd-controls">
+              <div class="insp-cmd-row">
+                <select id="insp-socket-sel" class="cmd-sel">
+                  <option value="">Any Empty Socket</option>
+                  <option value="GEN_SOCK_1">Reactor Alpha</option>
+                  <option value="GEN_SOCK_2">Reactor Beta</option>
+                  <option value="GEN_SOCK_3">Reactor Gamma</option>
+                  <option value="RELAY_SOCK">Auxiliary Relay Socket</option>
+                </select>
+                <button class="btn btn-sm insp-cmd-btn" data-cmd="insert_battery">INSTALL CELL</button>
+              </div>
+              <div class="insp-cmd-row">
+                <select id="insp-junc-sel" class="cmd-sel">
+                  <option value="">Any Damaged Junction</option>
+                  <option value="RELAY_REPAIR">Auxiliary Relay</option>
+                  <option value="ATRIUM_JUNC">Atrium Conduit</option>
+                  <option value="CORR_JUNC">Spine Corridor</option>
+                  <option value="STG_JUNC">Storage Lift</option>
+                  <option value="PWR_JUNC">Reactor Coolant</option>
+                </select>
+                <button class="btn btn-sm insp-cmd-btn" data-cmd="repair_junction">REPAIR</button>
+              </div>
+              <div class="insp-cmd-grid">
+                <button class="btn btn-sm insp-cmd-btn" data-cmd="store_crate">HAUL CRATE</button>
+                <button class="btn btn-sm btn-primary insp-cmd-btn" data-cmd="maintain">MAINTAIN ALL</button>
+                <button class="btn btn-sm insp-cmd-btn" data-cmd="follow">FOLLOW ME</button>
+                <button class="btn btn-sm insp-cmd-btn" data-cmd="scout">SCOUT</button>
+                <button class="btn btn-sm insp-cmd-btn" data-cmd="open_doors">OPEN DOOR</button>
+                <button class="btn btn-sm insp-cmd-btn" data-cmd="defend_threat">DEFEND PYLON</button>
+                <button class="btn btn-sm btn-warn insp-cmd-btn" data-cmd="stop">STOP</button>
+                <label class="cmd-all-chk"><input id="insp-cmd-all" type="checkbox" /> Apply to ALL</label>
+              </div>
+            </div>
+            <div class="section-hdr" style="margin-top:12px;">SPATIAL OBJECT MEMORY</div>
             <div id="insp-objects" class="mem-list"></div>
           </div>
 
@@ -209,6 +314,36 @@
           <button id="btn-log-close" class="btn btn-primary btn-sm">CLOSE [ESC]</button>
         </div>
         <div id="log-body" class="log-body"></div>
+      </div>
+    </div>
+
+    <!-- CINEMATIC MELTDOWN CUTSCENE LAYER -->
+    <div id="cutscene-layer" class="hidden">
+      <div class="letterbox top"></div>
+      <div class="letterbox bottom"></div>
+      <div id="overload-flash"></div>
+      <div id="cutscene-static"></div>
+      <div id="cutscene-caption" class="hidden"></div>
+    </div>
+
+    <!-- SYSTEM COLLAPSED END SCREEN -->
+    <div id="collapse-screen" class="screen-overlay collapse-bg hidden">
+      <div class="collapse-card">
+        <div class="eyebrow red">HELIX SECTOR 07 // FATAL CASCADE</div>
+        <h1 class="collapse-title">SYSTEM OFFLINE</h1>
+        <p id="collapse-subtitle" class="collapse-sub">Critical failure exceeded stabilization window. Facility grid collapsed.</p>
+        <div class="collapse-stats">
+          <div class="stat-box"><span class="stat-lbl">FAILURE SITE</span><strong id="col-site">—</strong></div>
+          <div class="stat-box"><span class="stat-lbl">UNITS ON SITE</span><strong id="col-bots">0 / 6</strong></div>
+          <div class="stat-box"><span class="stat-lbl">STABILIZATION</span><strong id="col-pct">0%</strong></div>
+          <div class="stat-box"><span class="stat-lbl">ORDERS CLEARED</span><strong id="col-tasks">0</strong></div>
+        </div>
+        <div id="col-final-line" class="collapse-quote">"Echo: power lost before stabilization..."</div>
+        <div class="menu-actions collapse-actions">
+          <button id="btn-col-reboot" class="btn btn-primary">REBOOT FACILITY</button>
+          <button id="btn-col-load" class="btn">LOAD LAST SAVE</button>
+          <button id="btn-col-main" class="btn">MAIN MENU</button>
+        </div>
       </div>
     </div>
   </div>

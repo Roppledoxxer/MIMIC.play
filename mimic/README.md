@@ -32,7 +32,8 @@ Use `npm run dev` to watch and rebuild `js/game.bundle.js` while editing `src/`.
 | `E` | Interact (pick up, door panels, sockets, repair, elevator, terminals) |
 | `LMB` | Use / insert battery / throw held object |
 | `RMB` / `Q` | Grab or drop object |
-| `F` / `Tab` | Open Robot Neural Inspection Terminal |
+| `F` / `Tab` | Open Robot Neural Inspection & Command Terminal |
+| `C` | Quick Field Command Bar (`1`–`9` hotkeys, Unit or ALL) |
 | `ESC` | Pause / unlock mouse |
 
 ## Core Systems

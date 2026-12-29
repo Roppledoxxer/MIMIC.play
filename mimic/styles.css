@@ -296,6 +296,9 @@ kbd {
 }
 
 .panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   font-family: var(--mono);
   font-size: 10px;
   letter-spacing: 0.18em;
@@ -303,6 +306,147 @@ kbd {
   margin-bottom: 8px;
   padding-bottom: 5px;
   border-bottom: 1px solid rgba(102, 119, 129, 0.25);
+}
+
+.task-panel {
+  margin-top: 10px;
+  border-left: 2px solid var(--orange);
+}
+
+.task-item {
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(102, 119, 129, 0.18);
+}
+
+.task-item:last-child {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.task-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
+.task-badge {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  padding: 1px 5px;
+  border: 1px solid var(--cyan);
+  color: var(--blue);
+}
+
+.task-badge.operator { border-color: var(--orange); color: #f2b479; }
+.task-badge.bot { border-color: var(--green); color: var(--green); }
+.task-time { font-family: var(--mono); font-size: 9.5px; color: var(--muted); }
+
+/* Quick field command palette */
+.dim-bg-soft {
+  background: rgba(8, 12, 16, 0.42);
+  backdrop-filter: blur(4px);
+}
+
+.cmd-card {
+  width: min(610px, 94vw);
+  background: var(--panel-solid);
+  border: 1px solid rgba(68, 200, 216, 0.5);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.65);
+  padding: 18px 20px;
+}
+
+.cmd-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid rgba(102, 119, 129, 0.28);
+}
+
+.cmd-target-btns {
+  display: flex;
+  gap: 6px;
+}
+
+.cmd-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.cmd-btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: rgba(24, 32, 40, 0.88);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 10px 9px;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.cmd-btn:hover {
+  border-color: var(--cyan);
+  background: rgba(68, 200, 216, 0.18);
+  color: #fff;
+}
+
+.cmd-btn.cmd-accent {
+  border-color: var(--green);
+  color: var(--green);
+}
+
+.cmd-btn.cmd-warn {
+  border-color: rgba(217, 130, 55, 0.55);
+  color: #f2b479;
+}
+
+/* Inspector inline command deck */
+.insp-cmd-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.insp-cmd-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+}
+
+.cmd-sel {
+  background: #141a21;
+  color: var(--text);
+  border: 1px solid var(--border);
+  padding: 5px 8px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+}
+
+.insp-cmd-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+.cmd-all-chk {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--blue);
+  cursor: pointer;
+  padding-left: 4px;
 }
 
 .obj-item {
@@ -919,4 +1063,252 @@ kbd {
 @media (max-width: 780px) {
   .inspect-body { grid-template-columns: 1fr; }
   .hud-top-right { display: none; }
+}
+
+/* ---------- CRITICAL SYSTEM FAILURE BANNER ---------- */
+#failure-banner {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(460px, 86vw);
+  background: rgba(28, 10, 12, 0.9);
+  border: 1.5px solid #e64545;
+  box-shadow: 0 0 28px rgba(220, 48, 48, 0.45);
+  backdrop-filter: blur(8px);
+  padding: 10px 14px;
+  animation: alarmPulse 0.9s infinite ease-in-out;
+  z-index: 15;
+}
+
+@keyframes alarmPulse {
+  0%, 100% { border-color: #e64545; box-shadow: 0 0 18px rgba(220, 48, 48, 0.32); }
+  50% { border-color: #ff9c54; box-shadow: 0 0 34px rgba(255, 72, 72, 0.65); }
+}
+
+.fail-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.fail-badge {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: #ff7c7c;
+}
+
+.fail-timer {
+  font-family: var(--mono);
+  font-size: 20px;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 0 12px #ff4d4d;
+}
+
+.fail-loc {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: #f3c4a4;
+  margin: 3px 0 7px;
+}
+
+.fail-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fail-fill {
+  background: linear-gradient(90deg, #ff3e3e, #ff9645);
+}
+
+.fail-meta {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  color: #f0baba;
+}
+
+/* ---------- CINEMATIC MELTDOWN CUTSCENE ---------- */
+#cutscene-layer {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+
+.letterbox {
+  position: fixed;
+  left: 0;
+  right: 0;
+  height: 11vh;
+  background: #020305;
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.letterbox.top { top: 0; transform: translateY(-100%); }
+.letterbox.bottom { bottom: 0; transform: translateY(100%); }
+#cutscene-layer.bars-in .letterbox { transform: translateY(0); }
+
+#overload-flash {
+  position: fixed;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(circle, rgba(255, 224, 180, 0.95) 0%, rgba(255, 72, 48, 0.85) 60%, rgba(20, 4, 4, 0.95) 100%);
+  transition: opacity 0.25s ease;
+}
+
+#cutscene-static {
+  position: fixed;
+  inset: 0;
+  opacity: 0;
+  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.05) 0px, rgba(255, 255, 255, 0.05) 2px, transparent 2px, transparent 6px);
+  transition: opacity 0.35s ease;
+}
+
+#cutscene-caption {
+  position: fixed;
+  bottom: 13vh;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--mono);
+  font-size: 13px;
+  letter-spacing: 0.2em;
+  color: #ffb6b6;
+  text-shadow: 0 2px 12px #000;
+  text-align: center;
+}
+
+/* ---------- SYSTEM COLLAPSED END SCREEN ---------- */
+.collapse-bg {
+  background: rgba(5, 2, 3, 0.84);
+  backdrop-filter: blur(6px);
+  z-index: 50;
+}
+
+.collapse-card {
+  width: min(560px, 92vw);
+  text-align: center;
+  background: rgba(16, 8, 10, 0.94);
+  border: 1px solid rgba(226, 68, 68, 0.55);
+  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.85);
+  padding: 28px 30px;
+}
+
+.eyebrow.red {
+  color: #e86262;
+}
+
+.collapse-title {
+  margin: 6px 0 8px;
+  font-family: var(--mono);
+  font-size: clamp(32px, 5vw, 48px);
+  letter-spacing: 0.22em;
+  color: #ffd4d4;
+  text-shadow: 0 0 26px rgba(235, 64, 64, 0.5);
+}
+
+.collapse-sub {
+  margin: 0 0 18px;
+  font-size: 13px;
+  color: #c2a0a0;
+}
+
+.collapse-stats {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  text-align: left;
+  margin-bottom: 16px;
+}
+
+.collapse-quote {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: #d98237;
+  margin-bottom: 20px;
+  font-style: italic;
+}
+
+.collapse-actions {
+  margin: 0 auto;
+}
+
+/* ---------- CREDITS, UPGRADES & DAMAGED BOTS ---------- */
+.inv-slot.gold {
+  border-color: rgba(217, 178, 72, 0.55);
+}
+
+.inv-slot.gold .slot-val,
+.gold-txt {
+  color: #f0cf6b;
+}
+
+.upgrade-deck {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.upg-btn {
+  appearance: none;
+  border: 1px solid rgba(217, 178, 72, 0.38);
+  background: rgba(20, 24, 29, 0.86);
+  color: var(--text);
+  padding: 7px 10px;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.upg-btn:hover:not(:disabled) {
+  border-color: #f0cf6b;
+  background: rgba(217, 178, 72, 0.14);
+}
+
+.upg-btn:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+
+.upg-top {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: #f2d989;
+}
+
+.upg-sub {
+  font-size: 10px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.upg-actions-row {
+  display: flex;
+  gap: 6px;
+}
+
+.upg-actions-row .btn {
+  flex: 1;
+}
+
+.watch-marker.damaged .watch-ring {
+  border-color: #ff7a36;
+  background: rgba(255, 110, 48, 0.25);
+  box-shadow: 0 0 14px #ff6230;
+  animation: pulseRing 0.75s infinite ease-in-out;
+}
+
+.watch-marker.damaged .watch-tag {
+  border-color: #ff7a36;
+  color: #ffb178;
 }

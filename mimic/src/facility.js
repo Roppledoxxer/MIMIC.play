@@ -2,7 +2,7 @@
 // Single source of truth for architectural geometry, PBR materials, doors, windows, elevator, machines, lights, and collisions.
 
 import * as THREE from 'three';
-import { DOORS, ROOMS, PALETTE } from './constants.js';
+import { DOORS, JUNCTION_DEFS, ROOMS, PALETTE } from './constants.js';
 import {
   addPipe,
   addHangingCable,
@@ -26,6 +26,7 @@ export class Facility {
     this.interactables = []; // Raycastable panels, sockets, terminals, buttons
     this.doors = new Map();
     this.sockets = new Map();
+    this.junctions = new Map();
     this.flickerLights = [];
     this.roomLights = [];
     this.conduitMats = [];
@@ -47,6 +48,11 @@ export class Facility {
     this.pylonHp = 3;
     this.salvageCount = 0;
     this.time = 0;
+    this.emergencyActive = false;
+    this.emergencyUrgency = 0;
+    this.blackoutAmount = 0;
+    this.failureMarker = null;
+    this.failureLight = null;
 
     this._buildRooms();
     this._buildWallsAndDoors();
@@ -59,7 +65,9 @@ export class Facility {
     this._buildPowerHall();
     this._buildResearchLab();
     this._buildSecurityBay();
+    this._buildWallJunctions();
     this._buildLighting();
+    this._buildFailureBeacon();
   }
 
   _addCollider(minX, minY, minZ, maxX, maxY, maxZ, blocksSight = true, tag = 'wall') {
@@ -865,7 +873,18 @@ export class Facility {
     const sparkPos = new THREE.Vector3(24.75, 1.15, 6.2);
     const sparkEm = { pos: sparkPos, interval: 1.5, timer: 0.4, hex: 0xffa44a, active: true };
     this.particles.sparkEmitters.push(sparkEm);
-    this.relayRepair = { group: repGroup, lightMat, sparkEm, pos: new THREE.Vector3(24.4, 0.9, 6.2), repaired: false };
+    this.relayRepair = {
+      id: 'RELAY_REPAIR',
+      label: 'Auxiliary Relay Junction',
+      group: repGroup,
+      lightMat,
+      sparkEm,
+      pos: new THREE.Vector3(23.2, 0.9, 6.2),
+      standPos: new THREE.Vector3(23.2, 0, 6.2),
+      repaired: false,
+      damaged: true,
+    };
+    this.junctions.set('RELAY_REPAIR', this.relayRepair);
 
     // Relay Battery Socket
     this._addBatterySocket('RELAY_SOCK', 'Auxiliary Relay Socket', 22.8, 0, 9.2, -Math.PI * 0.5);
@@ -1135,6 +1154,106 @@ export class Facility {
     this._addWorkbench(16.4, -13.6, 0, 1.8, 0.9);
   }
 
+  _buildWallJunctions() {
+    for (const def of JUNCTION_DEFS) {
+      if (!def.wallMounted) continue;
+      const g = new THREE.Group();
+      g.position.set(def.x, 0, def.z);
+      g.rotation.y = def.rotY;
+
+      const body = new THREE.Mesh(createBeveledBox(0.92, 1.18, 0.38, 0.04, 1), this.mats.darkMetal);
+      body.position.y = 1.25;
+      body.castShadow = true;
+      g.add(body);
+
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.96, 0.06), this.mats.steel);
+      trim.position.set(0, 1.25, 0.19);
+      g.add(trim);
+
+      const lightMat = new THREE.MeshStandardMaterial({
+        color: 0x44c8d8,
+        emissive: 0x44c8d8,
+        emissiveIntensity: 1.6,
+      });
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.56, 0.08), lightMat);
+      strip.position.set(0.22, 1.28, 0.21);
+      g.add(strip);
+
+      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.32, 0.08), this.mats.yellowMetal);
+      handle.position.set(-0.22, 1.24, 0.22);
+      g.add(handle);
+
+      const interactData = { type: 'repair_panel', panelId: def.id, label: def.label };
+      g.traverse((ch) => {
+        ch.userData.interact = interactData;
+        this.interactables.push(ch);
+      });
+      this.root.add(g);
+
+      const sparkPos = new THREE.Vector3(def.x, 1.25, def.z);
+      const sparkEm = { pos: sparkPos, interval: 1.65, timer: 0.3, hex: 0xffa44a, active: false };
+      this.particles.sparkEmitters.push(sparkEm);
+
+      this.junctions.set(def.id, {
+        id: def.id,
+        label: def.label,
+        room: def.room,
+        group: g,
+        lightMat,
+        sparkEm,
+        pos: new THREE.Vector3(def.standX, 0.9, def.standZ),
+        standPos: new THREE.Vector3(def.standX, 0, def.standZ),
+        repaired: true,
+        damaged: false,
+      });
+    }
+  }
+
+  setJunctionDamaged(id, damaged) {
+    const j = this.junctions.get(id);
+    if (!j) return false;
+    j.damaged = Boolean(damaged);
+    j.repaired = !damaged;
+    j.sparkEm.active = Boolean(damaged);
+    const col = damaged ? 0xd98237 : 0x44f0d8;
+    j.lightMat.color.setHex(col);
+    j.lightMat.emissive.setHex(col);
+    if (id === 'RELAY_REPAIR') this.relayRepaired = !damaged;
+    return true;
+  }
+
+  hasCircleClearance(x, z, radius = 0.56, y = 0.9) {
+    for (let i = 0; i < this.colliders.length; i++) {
+      const c = this.colliders[i];
+      if (c.disabled) continue;
+      if (y < c.minY - 0.1 || y > c.maxY + 0.1) continue;
+      const cx = Math.max(c.minX, Math.min(x, c.maxX));
+      const cz = Math.max(c.minZ, Math.min(z, c.maxZ));
+      const dx = x - cx;
+      const dz = z - cz;
+      if (dx * dx + dz * dz < radius * radius) return false;
+    }
+    return true;
+  }
+
+  getClearStandPosition(tx, tz, fromX = tx, fromZ = tz, minDist = 1.05, maxDist = 2.0) {
+    if (this.hasCircleClearance(tx, tz, 0.58)) {
+      return { x: tx, z: tz };
+    }
+    const baseAngle = Math.atan2(fromZ - tz, fromX - tx);
+    for (const dist of [minDist, minDist + 0.45, maxDist, maxDist + 0.5]) {
+      for (let i = 0; i < 12; i++) {
+        const off = i === 0 ? 0 : (i % 2 === 1 ? 1 : -1) * Math.ceil(i / 2) * (Math.PI / 6);
+        const cx = tx + Math.cos(baseAngle + off) * dist;
+        const cz = tz + Math.sin(baseAngle + off) * dist;
+        if (this.hasCircleClearance(cx, cz, 0.6)) {
+          return { x: cx, z: cz };
+        }
+      }
+    }
+    return { x: tx, z: tz };
+  }
+
   _buildLighting() {
     // Cool ambient hemisphere so dark rooms remain legible and richly colored
     const hemi = new THREE.HemisphereLight(0x6c8ca0, 0x1a1e24, 0.72);
@@ -1168,7 +1287,14 @@ export class Facility {
       fix.add(bulb);
       this.root.add(fix);
 
-      const rec = { light, bulbMat, baseIntensity: intensity, room, phase: Math.random() * 10 };
+      const rec = {
+        light,
+        bulbMat,
+        baseIntensity: intensity,
+        baseColor: color,
+        room,
+        phase: Math.random() * 10,
+      };
       this.roomLights.push(rec);
       if (flicker) this.flickerLights.push(rec);
       return rec;
@@ -1210,6 +1336,82 @@ export class Facility {
     // Security Bay — ominous crimson hazard light
     addLamp(22, 4.9, -21.0, PALETTE.emergencyRed, 22, 20, { flicker: true });
     addLamp(16, 4.6, -15.0, PALETTE.warningOrange, 10, 14);
+  }
+
+  _buildFailureBeacon() {
+    const grp = new THREE.Group();
+    grp.visible = false;
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0xff3b3b,
+      transparent: true,
+      opacity: 0.72,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.48, 32), mat);
+    ring.rotation.x = -Math.PI * 0.5;
+    ring.position.y = 0.08;
+    const ring2 = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.72, 28), mat);
+    ring2.rotation.x = -Math.PI * 0.5;
+    ring2.position.y = 0.12;
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 1.15, 4.2, 20, 1, true), new THREE.MeshBasicMaterial({
+      color: 0xff3b3b,
+      transparent: true,
+      opacity: 0.14,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }));
+    col.position.y = 2.1;
+    grp.add(ring, ring2, col);
+    this.root.add(grp);
+    this.failureMarker = { grp, ring, ring2, mat };
+
+    this.failureLight = new THREE.PointLight(0xff2e2e, 0, 22, 1.4);
+    this.failureLight.position.set(0, 2.4, 0);
+    this.scene.add(this.failureLight);
+  }
+
+  setEmergencyVisual(active, worldPos = null, urgency = 0) {
+    this.emergencyActive = Boolean(active);
+    this.emergencyUrgency = urgency;
+    if (this.failureMarker) {
+      this.failureMarker.grp.visible = Boolean(active && worldPos);
+      if (worldPos) {
+        this.failureMarker.grp.position.set(worldPos.x, 0, worldPos.z);
+        this.failureLight.position.set(worldPos.x, 2.4, worldPos.z);
+      }
+    }
+    if (!active && this.failureLight) {
+      this.failureLight.intensity = 0;
+      for (const rl of this.roomLights) {
+        rl.light.color.setHex(rl.baseColor);
+        rl.bulbMat.color.setHex(rl.baseColor);
+        rl.bulbMat.emissive.setHex(rl.baseColor);
+        rl.light.intensity = rl.baseIntensity;
+        rl.bulbMat.emissiveIntensity = 1.8;
+      }
+      this.refreshPowerVisuals();
+    }
+  }
+
+  setBlackoutAmount(amount01) {
+    this.blackoutAmount = Math.max(0, Math.min(1, amount01));
+    const alive = 1 - this.blackoutAmount;
+    for (const rl of this.roomLights) {
+      rl.light.intensity = rl.baseIntensity * alive;
+      rl.bulbMat.emissiveIntensity = 1.8 * alive;
+    }
+    for (const cm of this.conduitMats) {
+      cm.emissiveIntensity = Math.max(0.0, 0.7 * alive);
+    }
+    if (this.turbineCoreMat) {
+      this.turbineCoreMat.emissiveIntensity = Math.max(0.0, 1.4 * alive);
+    }
+    if (this.failureLight) {
+      this.failureLight.intensity = this.blackoutAmount < 0.85 ? 24 * alive : 4 * (1 - this.blackoutAmount) * 6;
+    }
   }
 
   getRoomAt(x, z) {
@@ -1393,18 +1595,22 @@ export class Facility {
       d.collider.disabled = d.openAmount > 0.72;
     }
 
-    // 2. Spin turbine core & hologram & lab core rings
+    // 2. Spin turbine core & hologram & lab core rings (slows/dies during blackout!)
+    const gridAlive = 1 - this.blackoutAmount;
     if (this.turbineRotor) {
-      const speed = 0.18 + this.powerLevel * 1.45;
+      const speed = this.emergencyActive
+        ? (3.6 + this.emergencyUrgency * 4.5) * gridAlive
+        : (0.18 + this.powerLevel * 1.45) * gridAlive;
       this.turbineRotor.rotation.y += dt * speed;
     }
     if (this.holoRing) {
-      this.holoRing.rotation.y += dt * 0.55;
+      this.holoRing.visible = this.blackoutAmount < 0.88;
+      this.holoRing.rotation.y += dt * (0.55 * gridAlive);
       this.holoRing.position.y = 1.65 + Math.sin(this.time * 1.8) * 0.07;
     }
     this.labCoreRings.forEach((ring, i) => {
-      ring.rotation.x += dt * (0.4 + i * 0.25);
-      ring.rotation.y += dt * (0.3 + i * 0.18);
+      ring.rotation.x += dt * (0.4 + i * 0.25) * gridAlive;
+      ring.rotation.y += dt * (0.3 + i * 0.18) * gridAlive;
     });
 
     // 3. Smooth vertical elevator movement (carries player if standing on deck!)
@@ -1427,12 +1633,30 @@ export class Facility {
       }
     }
 
-    // 4. Flickering abandoned lights
-    for (const fl of this.flickerLights) {
-      const n = Math.sin(this.time * 17 + fl.phase) * Math.sin(this.time * 5.3 + fl.phase * 2.1);
-      const dip = n > 0.86 ? 0.22 : n > 0.72 ? 0.65 : 1.0;
-      fl.light.intensity = fl.baseIntensity * dip;
-      fl.bulbMat.emissiveIntensity = 1.8 * dip;
+    // 4. Flickering abandoned lights / emergency crimson alarm pulse
+    if (this.emergencyActive && this.blackoutAmount < 0.05) {
+      const freq = 3.2 + this.emergencyUrgency * 5.8;
+      const pulse = 0.45 + 0.55 * Math.abs(Math.sin(this.time * freq));
+      for (const rl of this.roomLights) {
+        rl.light.color.setHex(0xd43838);
+        rl.bulbMat.color.setHex(0xe84848);
+        rl.bulbMat.emissive.setHex(0xd43838);
+        rl.light.intensity = rl.baseIntensity * (0.45 + pulse * 0.72);
+        rl.bulbMat.emissiveIntensity = 1.0 + pulse * 1.4;
+      }
+      if (this.failureMarker && this.failureMarker.grp.visible) {
+        this.failureMarker.ring.scale.setScalar(0.88 + pulse * 0.34);
+        this.failureMarker.ring2.scale.setScalar(1.2 - pulse * 0.3);
+        this.failureMarker.mat.opacity = 0.42 + pulse * 0.48;
+        this.failureLight.intensity = 18 + pulse * 26;
+      }
+    } else if (this.blackoutAmount < 0.05) {
+      for (const fl of this.flickerLights) {
+        const n = Math.sin(this.time * 17 + fl.phase) * Math.sin(this.time * 5.3 + fl.phase * 2.1);
+        const dip = n > 0.86 ? 0.22 : n > 0.72 ? 0.65 : 1.0;
+        fl.light.intensity = fl.baseIntensity * dip;
+        fl.bulbMat.emissiveIntensity = 1.8 * dip;
+      }
     }
 
     // 5. Wall security cameras track player subtly

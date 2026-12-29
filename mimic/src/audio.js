@@ -388,4 +388,76 @@ export class SoundEngine {
       osc.stop(st + 0.1);
     }
   }
+
+  playAlarmPulse(urgent = false) {
+    if (!this.ctx || !this.master) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    const hi = urgent ? 620 : 420;
+    const lo = urgent ? 340 : 250;
+    osc.frequency.setValueAtTime(hi, t);
+    osc.frequency.linearRampToValueAtTime(lo, t + 0.34);
+    const flt = this.ctx.createBiquadFilter();
+    flt.type = 'lowpass';
+    flt.frequency.value = urgent ? 1300 : 880;
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(urgent ? 0.12 : 0.075, t + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+    osc.connect(flt);
+    flt.connect(g);
+    g.connect(this.master);
+    osc.start(t);
+    osc.stop(t + 0.4);
+  }
+
+  playCountdownTick(finalSeconds = false) {
+    if (!this.ctx || !this.master) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(finalSeconds ? 980 : 720, t);
+    g.gain.setValueAtTime(finalSeconds ? 0.09 : 0.05, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+    osc.connect(g);
+    g.connect(this.master);
+    osc.start(t);
+    osc.stop(t + 0.09);
+  }
+
+  playSystemCollapse() {
+    if (!this.ctx || !this.master) return;
+    const t = this.ctx.currentTime;
+    // Heavy descending turbine / grid death boom
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(165, t);
+    osc.frequency.exponentialRampToValueAtTime(22, t + 3.4);
+    const flt = this.ctx.createBiquadFilter();
+    flt.type = 'lowpass';
+    flt.frequency.setValueAtTime(950, t);
+    flt.frequency.exponentialRampToValueAtTime(75, t + 3.2);
+    g.gain.setValueAtTime(0.24, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 3.6);
+    osc.connect(flt);
+    flt.connect(g);
+    g.connect(this.master);
+    osc.start(t);
+    osc.stop(t + 3.7);
+    this._noiseBurst(0.95, 620, 0.9, 0.14);
+    if (this.droneGain) {
+      this.droneGain.gain.setTargetAtTime(0.008, t, 0.8);
+    }
+    if (this.reactorGain) {
+      this.reactorGain.gain.setTargetAtTime(0.001, t, 0.5);
+    }
+  }
+
+  restoreAmbience() {
+    if (!this.ctx) return;
+    if (this.droneGain) this.droneGain.gain.setTargetAtTime(0.08, this.ctx.currentTime, 0.6);
+  }
 }
